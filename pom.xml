@@ -37,6 +37,15 @@
         <url>https://github.com/M1-MIAGE-GRENOBLE/reactive-hibernate-kotlin-spring-boot-starter</url>
     </scm>
 
+    <distributionManagement>
+        <repository>
+            <id>github</id>
+            <name>GitHub Packages - M1-MIAGE-GRENOBLE</name>
+            <url>https://maven.pkg.github.com/M1-MIAGE-GRENOBLE/reactive-hibernate-kotlin-spring-boot-starter</url>
+        </repository>
+    </distributionManagement>
+
+
     <properties>
         <java.version>25</java.version>
 
