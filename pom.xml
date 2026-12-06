@@ -32,10 +32,9 @@
     </developers>
 
     <scm>
-        <connection>scm:git:git@github.com:anaconda875/reactive-hibernate-spring-boot-starter.git</connection>
-        <developerConnection>scm:git:git@github.com:anaconda875/reactive-hibernate-spring-boot-starter.git
-        </developerConnection>
-        <url>https://github.com/anaconda875/reactive-hibernate-spring-boot-starter</url>
+        <connection>scm:git:https://github.com/M1-MIAGE-GRENOBLE/reactive-hibernate-kotlin-spring-boot-starter.git</connection>
+        <developerConnection>scm:git:git@github.com:M1-MIAGE-GRENOBLE/reactive-hibernate-kotlin-spring-boot-starter.git</developerConnection>
+        <url>https://github.com/M1-MIAGE-GRENOBLE/reactive-hibernate-kotlin-spring-boot-starter</url>
     </scm>
 
     <properties>
