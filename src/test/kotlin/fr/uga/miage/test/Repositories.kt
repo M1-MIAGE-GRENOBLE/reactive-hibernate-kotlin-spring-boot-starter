@@ -85,3 +85,6 @@ interface LockedPersonRepository : fr.uga.miage.data.jpa.reactive.repository.Rea
 
 /** Entité auditée (@EnableReactiveJpaAuditing). */
 interface ArticleRepository : ReactiveJpaRepository<Article, Long>
+
+/** Repository bloquant sur la MÊME entité que [PersonRepository] (réactif). */
+interface BlockingPersonRepository : JpaRepository<Person, Long>

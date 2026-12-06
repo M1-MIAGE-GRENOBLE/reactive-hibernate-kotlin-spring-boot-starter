@@ -1,112 +1,134 @@
-## This module's aim is to bring Reactive Hibernate support to Spring Data.
-### Some features
-1. Useful Crud and Paging/Sorting methods (just like spring-data-jpa)
-2. Custom query methods (findBy\*And\*OrderBy*, @Query("FROM Abc")), native queries are also supported
-3. Support `@Transactional` (**propagation, readOnly, rollbackFor, timeout, noRollbackFor, ...**)
-4. Support `@Modifying`, `@Param`
-5. Support `@Lock`, `@EntityGraph`
-6. Support `@NamedQuery`, `@NamedEntityGraph`
-7. Support SpEL
-8. Support Pagination
-9. Support Auditing
-10. Explicit, opt-in configuration (no auto-configuration)
-11. Of course, it is truly non-blocking and compatible with Webflux
+## Ce module ajoute le support de Hibernate Reactive à Spring Data.
+### Fonctionnalités
+1. Méthodes CRUD et pagination/tri prêtes à l'emploi (comme spring-data-jpa)
+2. Méthodes de requête personnalisées (findBy\*And\*OrderBy*, @Query("FROM Abc")), requêtes natives comprises
+3. Support de `@Transactional` (**propagation, readOnly, rollbackFor, timeout, noRollbackFor, ...**)
+4. Support de `@Modifying` et `@Param`
+5. Support de `@Lock` et `@EntityGraph`
+6. Support de `@NamedQuery` et `@NamedEntityGraph`
+7. Support de SpEL
+8. Support de la pagination
+9. Support de l'Auditing
+10. Auto-configuration Spring Boot (zéro configuration), qui cohabite avec les repositories Spring Data JPA bloquants
+11. Évidemment, il est réellement non bloquant et compatible avec WebFlux
 
-### Some remaining things
-1. Isolation level ([#875](https://github.com/hibernate/hibernate-reactive/issues/875) and [#432](https://github.com/eclipse-vertx/vertx-sql-client/issues/432)), savepoint
-2. Stored procedure ([#1446](https://github.com/eclipse-vertx/vertx-sql-client/issues/1446) and [#637](https://github.com/hibernate/hibernate-reactive/issues/637))
-3. Code optimization
+## Démarrage
 
-## Getting started
-**1. Dependency and config:**
+### Prérequis
+| | Version |
+|---|---|
+| Java | **25** |
+| Spring Boot | **4.1.x** |
+| Hibernate Reactive | **4.5.x (apporté par le starter)** |
+| Base de données | PostgreSQL, MySQL/MariaDB, DB2, Oracle, SQL Server ou CockroachDB (toute base supportée par Hibernate Reactive ; **H2 ne l'est pas**) |
+
+### 1. Ajouter les dépendances
 ```xml
 <dependency>
     <groupId>fr.uga.miage</groupId>
     <artifactId>reactive-hibernate-kotlin-spring-boot-starter</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.3</version>
 </dependency>
 ```
-Add a suitable driver (for example, MySQL):
+Ajoutez le client Vert.x de votre base de données (par exemple PostgreSQL) :
 ```xml
 <dependency>
     <groupId>io.vertx</groupId>
-    <artifactId>vertx-mysql-client</artifactId>
-    <version>${your.version}</version>
+    <artifactId>vertx-pg-client</artifactId>
+    <version>5.2.3</version>
 </dependency>
 ```
-Then add these (example) configs:
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/blogdb
-spring.datasource.username=mysql
-spring.datasource.password=mysql
 
-spring.jpa.properties.hibernate.connection.pool_size=10
+> Le client Vert.x **doit avoir la même version mineure que le `vertx-sql-client` apporté par Hibernate Reactive**,
+> sinon l'application plante au démarrage avec `NoClassDefFoundError: io/vertx/sqlclient/internal/PoolInternal`.
+> Vérifiez avec `mvn dependency:tree -Dincludes=io.vertx` et, si besoin, forcez `vertx-sql-client` à la même version.
 
-spring.jpa.properties.hibernate.enhancer.enableDirtyTracking=false
-spring.jpa.properties.hibernate.enhancer.enableLazyInitialization=false
-spring.jpa.properties.hibernate.enhancer.enableAssociationManagement=false
+Autres pilotes : `vertx-mysql-client`, `vertx-db2-client`, `vertx-oracle-client`, `vertx-mssql-client`.
+
+Ajoutez web flux à votre projet afin de démarrer `netty` au démarrage:
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-webflux</artifactId>
+</dependency>
 ```
-The connection (database, host and port are part of the `url`) is read from the standard `spring.datasource.*`
-properties and forwarded to Hibernate Reactive as `jakarta.persistence.jdbc.url|user|password`.
-If you set `spring.jpa.properties.jakarta.persistence.jdbc.*` explicitly, those values take precedence.
-No `DataSource` bean is created: only these three properties are used.
 
-**1bis. Enable the starter explicitly (no auto-configuration):**
-
-The starter does **not** register anything by itself. Nothing is created until you create a configuration class,
-import the Hibernate Reactive setup and annotate it with `@EnableReactiveJpaRepositories`:
-
+* Ajouter une propriéte system au démarrage de spring
 ```kotlin
-import fr.uga.miage.data.jpa.reactive.core.StageReactiveJpaEntityOperations
-import fr.uga.miage.data.jpa.reactive.core.StageReactiveJpaEntityTemplate
-import fr.uga.miage.data.jpa.reactive.repository.config.EnableReactiveJpaRepositories
-import fr.uga.miage.jpa.reactive.ReactiveHibernateJpaConfiguration
-import org.hibernate.reactive.stage.Stage
-import org.springframework.boot.context.properties.EnableConfigurationProperties
-import org.springframework.boot.jpa.autoconfigure.JpaProperties
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
-import org.springframework.context.annotation.Import
+@SpringBootApplication
+class SpringApplication
 
-@Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(JpaProperties::class)   // binds the spring.jpa.* properties
-@Import(ReactiveHibernateJpaConfiguration::class)       // session factory + reactive transaction manager
-@EnableReactiveJpaRepositories(basePackages = ["com.example.myapp.repository"])
-class ReactiveJpaConfig {
 
-    @Bean
-    fun reactiveJpaEntityTemplate(sessionFactory: Stage.SessionFactory): StageReactiveJpaEntityOperations =
-        StageReactiveJpaEntityTemplate(sessionFactory)
+fun main(args: Array<String>) {
+    System.setProperty("org.hibernate.reactive.common.InternalStateAssertions.ENFORCE", "false")
+    runApplication<SpringApplication>(args = args)
 }
 ```
 
-What each piece does:
+### 2. Configurer la connexion
 
-| Piece | Role |
-|---|---|
-| `@EnableConfigurationProperties(JpaProperties::class)` | Makes `spring.jpa.*` available to the Hibernate configuration. |
-| `@Import(ReactiveHibernateJpaConfiguration::class)` | Registers the beans `reactiveJpaVendorAdapter`, `reactiveEntityManagerFactoryBuilder`, `reactiveEntityManagerFactory`, `reactiveSessionFactory` (a `Stage.SessionFactory`) and `reactiveTransactionManager` (used by `@Transactional`). |
-| `@EnableReactiveJpaRepositories` | Scans for repositories (`ReactiveJpaRepository`, `ReactiveCrudRepository`, ...) in the given packages. |
-| `StageReactiveJpaEntityTemplate` bean | Used by repositories to persist and by `fetch` for lazy relations. |
+```yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/
+    username: <${DB_USER}>
+    password: <${DB_PASSWORD}>
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+```
 
-`@EnableReactiveJpaRepositories` attributes (all optional): `basePackages` / `basePackageClasses` / `value`,
-`includeFilters`, `excludeFilters`, `repositoryImplementationPostfix` (`Impl`), `namedQueriesLocation`,
-`queryLookupStrategy`, `repositoryBaseClass`, `sessionFactoryRef` (`reactiveSessionFactory`),
-`reactiveJpaEntityOperationsRef` (`reactiveJpaEntityTemplate`), `enableDefaultTransactions`, `bootstrapMode`,
-`escapeCharacter`. If you rename the beans, update `sessionFactoryRef` / `reactiveJpaEntityOperationsRef` accordingly.
+La connexion (base, hôte et port font partie de l'`url`) est lue dans les propriétés standard `spring.datasource.*`
+et transmise à Hibernate Reactive sous la forme `jakarta.persistence.jdbc.url|user|password`.
+Si vous définissez explicitement `spring.jpa.properties.jakarta.persistence.jdbc.*`, ces valeurs sont prioritaires.
+Le préfixe `jdbc:` de l'url est accepté et ignoré par le client Vert.x.
 
-Notes:
-- Without `basePackages`, the package of the annotated class is scanned. Entities are found through
-  `@EntityScan` or, if absent, the package of your `@SpringBootApplication`.
-- To override a bean (naming strategy, vendor adapter, ...), declare a bean with the same name before importing,
-  or add `HibernatePropertiesCustomizer` / `PhysicalNamingStrategy` beans.
-- Auditing is also opt-in: add `@EnableReactiveJpaAuditing` to a configuration class.
-- Transactions: keep Spring's transaction support enabled (`@EnableTransactionManagement`, already on in Spring Boot).
-- If you remove the configuration class, the starter is completely inactive.
 
-**2. Useful Crud and Paging/Sorting methods**: see [ReactiveCrudRepository](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/ReactiveCrudRepository.kt) and [ReactivePagingAndSortingRepository](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/ReactivePagingAndSortingRepository.kt)
 
-**3. Custom query methods (with `Pageable`, `@Lock`, `@EntityGraph`, `@Param`, `@Transactional`, `@Modifying`):**
+### 3. Écrire une entité et un repository
+C'est toute la configuration nécessaire : **le starter est auto-configuré**, il n'y a rien à importer ni à activer.
+
+Les entités doivent avoir un constructeur sans argument et être ouvertes pour Hibernate : utilisez les plugins de
+compilation Kotlin `jpa` (no-arg) et `allopen`, et des classes simples avec des propriétés `var` (pas de `data class`).
+```kotlin
+@Entity
+class Person(
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    var id: Long? = null,
+    var name: String = "",
+    var city: String = ""
+)
+
+interface PersonRepository : ReactiveJpaRepository<Person, Long> {
+    fun findByCity(city: String): Flux<Person>
+}
+```
+```kotlin
+@Service
+class PersonService(private val repository: PersonRepository) {
+
+    @Transactional
+    fun rename(id: Long, name: String): Mono<Person> =
+        repository.findById(id).flatMap { repository.save(it.apply { this.name = name }) }
+}
+```
+Les repositories sont détectés dans les packages de votre `@SpringBootApplication` (les entités aussi, sauf si vous utilisez `@EntityScan`).
+
+### Ce que fait l'auto-configuration
+| Auto-configuration | Rôle | Se désactive quand |
+|---|---|---|
+| `ReactiveHibernateJpaAutoConfiguration` | Enregistre `reactiveJpaVendorAdapter`, `reactiveEntityManagerFactoryBuilder`, `reactiveEntityManagerFactory`, `reactiveSessionFactory` (un `Stage.SessionFactory`), `reactiveTransactionManager` (utilisé par `@Transactional`) et `reactiveJpaEntityTemplate`. | S'exécute **après** `HibernateJpaAutoConfiguration` de Boot. Chaque bean est `@ConditionalOnMissingBean` par nom : déclarez un bean du même nom pour le remplacer. |
+| `ReactiveJpaRepositoriesAutoConfiguration` | Détecte les interfaces `ReactiveCrudRepository` / `ReactiveJpaRepository`. | Vous déclarez vous-même `@EnableReactiveJpaRepositories`. |
+| `BlockingJpaRepositoriesAutoConfiguration` | Remplace `DataJpaRepositoriesAutoConfiguration` de Boot pour que le scan bloquant **ignore les repositories réactifs** (sinon Boot échoue avec *« Reactive Repositories are not supported by JPA »*). | Il n'y a pas de bean `DataSource`, ou vous déclarez votre propre `@EnableJpaRepositories`, ou `spring.data.jpa.repositories.enabled=false`. |
+
+## Utilisation
+
+**1. Méthodes CRUD et pagination/tri** : voir [ReactiveCrudRepository](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/ReactiveCrudRepository.kt) et [ReactivePagingAndSortingRepository](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/ReactivePagingAndSortingRepository.kt)
+
+**2. Méthodes de requête personnalisées (avec `Pageable`, `@Lock`, `@EntityGraph`, `@Param`, `@Transactional`, `@Modifying`) :**
 ```kotlin
 interface PostRepository : ReactiveJpaRepository<Post, UUID> {
 
@@ -142,10 +164,10 @@ interface PostRepository : ReactiveJpaRepository<Post, UUID> {
 }
 ```
 
-**4. Support `@NamedQuery`, `@NamedEntityGraph`, Auditing:**
+**3. Support de `@NamedQuery`, `@NamedEntityGraph`, Auditing :**
 
-Entities need a no-arg constructor and must be open for Hibernate: use the Kotlin `jpa` (no-arg) and `allopen`
-compiler plugins, and plain classes with `var` properties (not `data class`).
+Les entités doivent avoir un constructeur sans argument et être ouvertes pour Hibernate : utilisez les plugins de
+compilation Kotlin `jpa` (no-arg) et `allopen`, et des classes simples avec des propriétés `var` (pas de `data class`).
 ```kotlin
 @Entity
 @NamedQueries(
@@ -163,7 +185,7 @@ class Post {
     var title: String? = null
     var content: String? = null
 
-    // <Auditing>
+    // <Audit>
     @Column(name = "created_at")
     @CreatedDate
     var createdAt: LocalDateTime? = null
@@ -179,17 +201,17 @@ class Post {
     @Column(name = "last_modified_by")
     @LastModifiedBy
     var lastModifiedBy: String? = null
-    // </Auditing>
+    // </Audit>
 }
 ```
 ```kotlin
-// In the repository
+// Dans le repository
 @Lock(LockModeType.READ)
 @EntityGraph
 fun testNamed(content: String, pageable: Pageable): Mono<Page<Post>>
 ```
 ```kotlin
-// Config for Pagination, Auditing
+// Configuration de la pagination et de l'Auditing
 @Configuration
 @EnableReactiveJpaAuditing(auditorAwareRef = "reactiveAuditorAware")
 class Config {
@@ -237,7 +259,7 @@ class Config {
     }
 }
 ```
-**5. SpEL:**
+**4. SpEL :**
 ```kotlin
 @Query(
     nativeQuery = true,
@@ -255,11 +277,11 @@ fun testSpelNative2(@Param("title") title: String): Mono<Post>
 fun testSpel3(title: String): Mono<Post>
 ```
 
-**6. Lazy loading of a relation (inside a transaction)**
+**5. Chargement d'une relation `lazy` (dans une transaction)**
 
-Hibernate Reactive never loads a lazy relation implicitly, and outside a transaction the session is closed at the end
-of each repository call. Inside a `@Transactional` method the session is shared, so the relation can be initialized
-explicitly with `StageReactiveJpaEntityOperations.fetch`:
+Hibernate Reactive ne charge jamais une relation `lazy` implicitement, et hors transaction la session est fermée à la
+fin de chaque appel de repository. Dans une méthode `@Transactional` la session est partagée : la relation peut donc être
+initialisée explicitement avec `StageReactiveJpaEntityOperations.fetch` :
 
 ```kotlin
 @Service
@@ -270,58 +292,61 @@ class OrderService(
     @Transactional
     fun itemsOf(id: Long): Mono<List<Item>> =
         orderRepository.findById(id)
-            .flatMap { order -> operations.fetch(order) { it.items } } // loads order.items on the transaction's session
+            .flatMap { order -> operations.fetch(order) { it.items } } // charge order.items sur la session de la transaction
 }
 ```
 
-Outside a transaction, `fetch` fails with an `IllegalStateException`. The entity must have been loaded in the same
-transaction. Alternatively, load the relation in the initial query with `@EntityGraph` or `join fetch`.
+Hors transaction, `fetch` échoue avec une `IllegalStateException`. L'entité doit avoir été chargée dans la même
+transaction. Autre solution : charger la relation dans la requête initiale avec `@EntityGraph` ou `join fetch`.
 
-**7. TO BE CONTINUED...**
 
 ## Architecture
-**1. Explicit configuration**
-- Nothing is auto-configured. [ReactiveHibernateJpaConfiguration](src/main/kotlin/fr/uga/miage/jpa/reactive/ReactiveHibernateJpaConfiguration.kt)
-registers the Hibernate Reactive related beans (PersistentUnit, EntityManagerFactory, SessionFactory, transaction manager, etc)
-and is imported by the user's configuration class.
-- [@EnableReactiveJpaRepositories](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/config/EnableReactiveJpaRepositories.kt)
-registers the Repositories (Spring Data related) through
-[ReactiveJpaRepositoryConfigExtension](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/config/ReactiveJpaRepositoryConfigExtension.kt).
+**1. Auto-configuration**
+- Déclarée dans `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
+[ReactiveHibernateJpaAutoConfiguration](src/main/kotlin/fr/uga/miage/jpa/reactive/ReactiveHibernateJpaAutoConfiguration.kt)
+importe [ReactiveHibernateJpaConfiguration](src/main/kotlin/fr/uga/miage/jpa/reactive/ReactiveHibernateJpaConfiguration.kt),
+qui enregistre les beans liés à Hibernate Reactive (PersistentUnit, EntityManagerFactory, SessionFactory, gestionnaire de transactions, etc).
+- [ReactiveJpaRepositoriesAutoConfiguration](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/auto/ReactiveJpaRepositoriesAutoConfiguration.kt)
+enregistre les Repositories (côté Spring Data) via
+[ReactiveJpaRepositoryConfigExtension](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/config/ReactiveJpaRepositoryConfigExtension.kt),
+comme le fait [@EnableReactiveJpaRepositories](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/config/EnableReactiveJpaRepositories.kt).
+- [BlockingJpaRepositoriesAutoConfiguration](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/auto/BlockingJpaRepositoriesAutoConfiguration.kt)
+maintient Spring Data JPA bloquant fonctionnel à côté des repositories réactifs.
 
-**2. Repository internal working**
-- This project is 40% based on Spring Data Common
-- Spring use Dynamic Proxy and AOP to create Repositories
-- All custom methods (findBy**Title**, `@Query`) will be registered as metadata
-  (see [ReactiveJpaQueryLookupStrategy](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/ReactiveJpaQueryLookupStrategy.kt))
-- A chain of [Advices](./src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/support)
-  was added to handle method invocations (findBy**Slug**, save, @Query, etc)
-    -  Case 1: Crud methods (findById, findAll, save, delete, etc): The interceptor will invoke
-       [SimpleReactiveJpaRepository](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/support/SimpleReactiveJpaRepository.kt)
-        ![crud](./images/crud.png)
-    - Case 2: Query methods (findByTagOrSlugOrderByDate, @Query, NamedQuery)
+**2. Fonctionnement interne des repositories**
+- Ce projet repose à 40 % sur Spring Data Commons
+- Spring utilise les proxies dynamiques et l'AOP pour créer les Repositories
+- Toutes les méthodes personnalisées (findBy**Title**, `@Query`) sont enregistrées comme métadonnées
+  (voir [ReactiveJpaQueryLookupStrategy](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/ReactiveJpaQueryLookupStrategy.kt))
+- Une chaîne d'[Advices](./src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/support)
+  gère les appels de méthodes (findBy**Slug**, save, @Query, etc)
+    - Cas 1 : méthodes CRUD (findById, findAll, save, delete, etc) : l'intercepteur appelle
+      [SimpleReactiveJpaRepository](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/support/SimpleReactiveJpaRepository.kt)
+      ![crud](./images/crud.png)
+    - Cas 2 : méthodes de requête (findByTagOrSlugOrderByDate, @Query, NamedQuery)
 
-      The interceptor will invoke RepositoryQuery
+      L'intercepteur appelle RepositoryQuery
 
       ![img](./images/query.png)
-    - Case 3: `@Lock`, `@EntityGraph` - see [AbstractReactiveJpaQuery](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/AbstractReactiveJpaQuery.kt)
-    - Case 4: SpEL - see [SpELParameterValueEvaluator](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/SpELParameterValueEvaluator.kt)
-    - Case 5: Native query - see [NativeReactiveJpaQuery](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/NativeReactiveJpaQuery.kt)
-    - Case 6: Named query - see [NamedQuery](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/NamedQuery.kt)
+    - Cas 3 : `@Lock`, `@EntityGraph` - voir [AbstractReactiveJpaQuery](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/AbstractReactiveJpaQuery.kt)
+    - Cas 4 : SpEL - voir [SpELParameterValueEvaluator](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/SpELParameterValueEvaluator.kt)
+    - Cas 5 : requête native - voir [NativeReactiveJpaQuery](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/NativeReactiveJpaQuery.kt)
+    - Cas 6 : requête nommée - voir [NamedQuery](src/main/kotlin/fr/uga/miage/data/jpa/reactive/repository/query/NamedQuery.kt)
 
-**3. Transactional**
-- Extending an abstract class provided by Spring. It provides useful methods like open a transaction,
-resume a transaction, suspend, commit or rollback it.
-- Spring registered an Interceptor to handle `@Transactional` by invoking our [implementation](src/main/kotlin/fr/uga/miage/jpa/reactive/connection/ReactiveHibernateTransactionManager.kt).
+**3. Transactions**
+- Extension d'une classe abstraite fournie par Spring, qui offre les méthodes utiles pour ouvrir, reprendre,
+suspendre, valider ou annuler une transaction.
+- Spring enregistre un intercepteur pour gérer `@Transactional` en appelant notre [implémentation](src/main/kotlin/fr/uga/miage/jpa/reactive/connection/ReactiveHibernateTransactionManager.kt).
 
 **4. Auditing**
-- A custom [EntityCallback](src/main/kotlin/fr/uga/miage/data/jpa/reactive/mapping/event/ReactiveAuditingEntityCallback.kt) was created to invoke Auditing functions.
+- Un [EntityCallback](src/main/kotlin/fr/uga/miage/data/jpa/reactive/mapping/event/ReactiveAuditingEntityCallback.kt) personnalisé appelle les fonctions d'Auditing.
 
-**5. How does the library share common objects (Session, CrudMetadata, etc)?**
+**5. Threads**
+- Hibernate Reactive n'accepte que les appels depuis un thread Vert.x. [VertxScheduling](src/main/kotlin/fr/uga/miage/jpa/reactive/connection/VertxScheduling.kt)
+bascule chaque appel de repository et chaque début de transaction dans un contexte Vert.x (il reste dans le contexte courant s'il y est déjà).
 
-Unlike Spring Web which is using `ThreadLocal` to share common objects, the library
-use `Context` APIs which is provided by `reactor` as `ThreadLocal` may not work in
-reactive app.
+**6. Comment la bibliothèque partage-t-elle les objets communs (Session, CrudMetadata, etc) ?**
 
-This is an example of how to use it (with Postgres): https://github.com/anaconda875/spring-hibernate-reactive-mutiny-example
-
-If you guys find it useful for our business, feel free to use and report bugs to me
+Contrairement à Spring Web qui utilise des `ThreadLocal` pour partager des objets communs, la bibliothèque
+utilise les API `Context` fournies par `reactor`, car un `ThreadLocal` peut ne pas fonctionner dans une
+application réactive.

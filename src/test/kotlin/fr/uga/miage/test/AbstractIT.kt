@@ -8,7 +8,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 @SpringBootTest(classes = [TestApplication::class])
 abstract class AbstractIT {
     companion object {
-        private val postgres = PostgreSQLContainer("postgres:16-alpine").also { it.start() }
+        internal val postgres = PostgreSQLContainer("postgres:16-alpine").also { it.start() }
 
         @JvmStatic
         @DynamicPropertySource
