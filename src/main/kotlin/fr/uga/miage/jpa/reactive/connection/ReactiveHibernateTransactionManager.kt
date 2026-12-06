@@ -53,7 +53,7 @@ class ReactiveHibernateTransactionManager() : AbstractReactiveTransactionManager
     ): Mono<Void> {
         val txObject = transaction as ConnectionFactoryTransactionObject
 
-        return Mono.defer {
+        return VertxScheduling.onVertx(obtainSessionFactory(), Mono.defer {
             val connectionMono: Mono<StageSessionImpl>
             if (!txObject.hasConnectionHolder() || txObject.getConnectionHolder().isSynchronizedWithTransaction) {
                 connectionMono = Mono.defer {
@@ -100,7 +100,7 @@ class ReactiveHibernateTransactionManager() : AbstractReactiveTransactionManager
                 .onErrorMap { ex ->
                     CannotCreateTransactionException("Could not open Hibernate Reactive session for transaction", ex)
                 }
-        }.then()
+        }.then())
     }
 
     private fun doBegin(con: StageSessionImpl, definition: SpringTransactionDefinition): Mono<Void> {

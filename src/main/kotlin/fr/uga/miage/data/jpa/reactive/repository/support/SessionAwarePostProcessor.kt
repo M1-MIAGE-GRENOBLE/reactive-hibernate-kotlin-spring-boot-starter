@@ -1,5 +1,6 @@
 package fr.uga.miage.data.jpa.reactive.repository.support
 
+import fr.uga.miage.jpa.reactive.connection.VertxScheduling
 import fr.uga.miage.jpa.reactive.connection.ConnectionHolder
 import fr.uga.miage.jpa.reactive.connection.SessionContextHolder
 import fr.uga.miage.jpa.reactive.connection.TransactionUtils
@@ -31,21 +32,21 @@ class SessionAwarePostProcessor(private val sessionFactory: Stage.SessionFactory
             val session: Mono<Stage.Session> = currentSession(sessionFactory)
             val transactionAvailable: Mono<Boolean> = TransactionUtils.isTransactionAvailable(sessionFactory)
             if (proceed is Mono<*>) {
-                return Mono.usingWhen(
+                return VertxScheduling.onVertx(sessionFactory, Mono.usingWhen(
                     Mono.just("dummy"),
                     { _ -> (proceed as Mono<Any>).contextWrite(SessionContextHolder.set(session)) },
                     { _ -> closeNormally(transactionAvailable, session) },
                     { _, t -> closeExceptionally(t, transactionAvailable, session) },
                     { _ -> closeNormally(transactionAvailable, session) }
-                )
+                ))
             } else if (proceed is Flux<*>) {
-                return Flux.usingWhen(
+                return VertxScheduling.onVertx(sessionFactory, Flux.usingWhen(
                     Mono.just("dummy"),
                     { _ -> (proceed as Flux<Any>).contextWrite(SessionContextHolder.set(session)) },
                     { _ -> closeNormally(transactionAvailable, session) },
                     { _, t -> closeExceptionally(t, transactionAvailable, session) },
                     { _ -> closeNormally(transactionAvailable, session) }
-                )
+                ))
             }
 
             return proceed

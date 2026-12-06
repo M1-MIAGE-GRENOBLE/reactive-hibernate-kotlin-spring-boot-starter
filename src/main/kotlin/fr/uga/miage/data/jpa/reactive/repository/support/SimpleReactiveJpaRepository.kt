@@ -76,9 +76,18 @@ class SimpleReactiveJpaRepository<T : Any, ID : Any>(
         return currentSession().map { session -> session.getReference(this.domainClass, id) }
     }
 
-    override fun save(entity: T): Mono<T> = entityOperations.persist(entity)
+    // Comme Spring Data : `persist` pour une entité nouvelle, `merge` pour une entité existante.
+    override fun save(entity: T): Mono<T> =
+        if (entityInformation.isNew(entity)) entityOperations.persist(entity) else entityOperations.merge(entity)
 
-    override fun saveAll(entities: Iterable<T>): Flux<T> = entityOperations.persist(entities)
+    override fun saveAll(entities: Iterable<T>): Flux<T> {
+        val list = entities.toList()
+        return if (list.all { entityInformation.isNew(it) }) {
+            entityOperations.persist(list)
+        } else {
+            Flux.fromIterable(list).concatMap { save(it) }
+        }
+    }
 
     override fun existsById(id: ID): Mono<Boolean> {
         if (entityInformation.idAttribute == null) {

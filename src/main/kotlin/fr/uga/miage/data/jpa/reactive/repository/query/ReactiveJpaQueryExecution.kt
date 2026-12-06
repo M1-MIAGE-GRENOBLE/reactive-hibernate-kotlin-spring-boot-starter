@@ -97,7 +97,7 @@ abstract class ReactiveJpaQueryExecution {
             reactiveJpaQuery: AbstractReactiveJpaQuery,
             accessor: ReactiveJpaParametersParameterAccessor,
             session: Mono<Stage.Session>
-        ): Publisher<*> = executeUpdate(query)
+        ): Publisher<*> = executeUpdate(query).map { it.toLong() }
     }
 
     class ExistsExecution : ReactiveJpaQueryExecution() {

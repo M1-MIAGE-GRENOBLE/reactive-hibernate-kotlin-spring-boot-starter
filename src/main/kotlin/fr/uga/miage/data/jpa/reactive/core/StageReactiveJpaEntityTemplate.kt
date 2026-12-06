@@ -35,6 +35,16 @@ class StageReactiveJpaEntityTemplate
         return doInsert<T>(entities)
     }
 
+    override fun <T : Any> merge(entity: T): Mono<T> =
+        maybeCallBeforeSave<T>(entity).flatMap { e ->
+            SessionContextHolder.currentSession().flatMap { session ->
+                Mono.defer {
+                    Mono.fromCompletionStage(session.merge(e))
+                        .flatMap { merged -> deferFlushing(session).thenReturn(merged) }
+                }
+            }
+        }
+
     private fun <T : Any> doInsert(entities: Iterable<T>): Flux<T> {
         if (IterableUtils.isEmpty(entities)) {
             return Flux.empty<T>()

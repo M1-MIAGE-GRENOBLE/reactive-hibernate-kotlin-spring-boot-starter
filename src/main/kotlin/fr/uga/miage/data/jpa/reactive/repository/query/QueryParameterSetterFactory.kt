@@ -1,5 +1,6 @@
 package fr.uga.miage.data.jpa.reactive.repository.query
 
+import java.util.Optional
 import org.springframework.data.expression.ValueEvaluationContextProvider
 import org.springframework.data.repository.query.Parameters
 import org.springframework.data.repository.query.ValueExpressionDelegate
@@ -80,7 +81,13 @@ abstract class QueryParameterSetterFactory {
             val temporalType = if (parameter.isTemporalParameter) parameter.requiredTemporalType else null
 
             return QueryParameterSetter.NamedOrIndexedQueryParameterSetter(
-                BasicParameterValueEvaluator(parameter),
+                object : ParameterValueEvaluator {
+                    private val delegate = BasicParameterValueEvaluator(parameter)
+
+                    // applique les jokers (`like`) / la conversion de collection propres au mot-clé de la requête dérivée
+                    override fun evaluate(accessor: ReactiveJpaParametersParameterAccessor) =
+                        delegate.evaluate(accessor).map { Optional.ofNullable(metadata.prepare(it.orElse(null))) }
+                },
                 binding,
                 metadata.expression,
                 temporalType

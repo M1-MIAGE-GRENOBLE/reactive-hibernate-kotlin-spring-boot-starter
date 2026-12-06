@@ -12,6 +12,9 @@ interface StageReactiveJpaEntityOperations {
 
     fun <T: Any> persist(entity: Iterable<T>): Flux<T>
 
+    /** Met à jour une entité déjà existante (détachée) et retourne l'instance gérée. */
+    fun <T : Any> merge(entity: T): Mono<T>
+
     /**
      * Initialise une association lazy (collection ou proxy) sur la session de la transaction courante.
      * Doit être appelé dans une transaction (`@Transactional`), sur une entité chargée dans cette même transaction.
