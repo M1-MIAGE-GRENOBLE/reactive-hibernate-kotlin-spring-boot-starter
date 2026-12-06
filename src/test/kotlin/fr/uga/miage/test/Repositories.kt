@@ -82,3 +82,6 @@ interface LockedPersonRepository : fr.uga.miage.data.jpa.reactive.repository.Rea
     // sans @Lock : témoin
     fun findByAge(age: Int): Mono<Person>
 }
+
+/** Entité auditée (@EnableReactiveJpaAuditing). */
+interface ArticleRepository : ReactiveJpaRepository<Article, Long>

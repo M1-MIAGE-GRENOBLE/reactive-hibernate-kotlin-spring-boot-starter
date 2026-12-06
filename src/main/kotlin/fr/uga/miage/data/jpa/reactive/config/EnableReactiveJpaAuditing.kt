@@ -1,5 +1,6 @@
 package fr.uga.miage.data.jpa.reactive.config
 
+import org.springframework.context.annotation.Import
 import java.lang.annotation.Inherited
 
 /**
@@ -9,6 +10,7 @@ import java.lang.annotation.Inherited
 @MustBeDocumented
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
+@Import(ReactiveJpaAuditingRegistrar::class)
 annotation class EnableReactiveJpaAuditing(
     val auditorAwareRef: String = "",
     val setDates: Boolean = true,
