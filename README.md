@@ -23,6 +23,22 @@
 | Base de données | PostgreSQL, MySQL/MariaDB, DB2, Oracle, SQL Server ou CockroachDB (toute base supportée par Hibernate Reactive ; **H2 ne l'est pas**) |
 
 ### 1. Ajouter les dépendances
+
+Ajoutez le repository github `M1-MIAGE-GRENOBLE` pour avoir accès à cette dépendance.
+
+```xml
+<repositories>
+    <repository>
+        <id>github</id>
+        <url>https://maven.pkg.github.com/M1-MIAGE-GRENOBLE/*</url>
+        <snapshots>
+            <enabled>true</enabled>
+        </snapshots>
+    </repository>
+</repositories>
+```
+
+
 ```xml
 <dependency>
     <groupId>fr.uga.miage</groupId>
